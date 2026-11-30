@@ -57,6 +57,22 @@ function createApplication(options = {}) {
   const storage =
     options.storage ||
     openStorage(process.env.DATA_DIR || path.join(__dirname, "../../.runtime"));
+  if (production && !options.storage && !options.allowHttpForTests && storage.dialect !== "postgres")
+    console.warn(
+      JSON.stringify({
+        event: "storage_warning",
+        message:
+          "Production is using SQLite. Set DATABASE_URL or guarantee DATA_DIR is a persistent disk; ephemeral storage loses data on restart.",
+      }),
+    );
+  if (production && !options.allowHttpForTests && process.env.TRUST_PROXY !== "true")
+    console.warn(
+      JSON.stringify({
+        event: "proxy_warning",
+        message:
+          "TRUST_PROXY is not true. Behind a proxy, all clients share one rate-limit bucket.",
+      }),
+    );
   const provider = options.providers || providers;
   const { db } = storage,
     rate = S.limiter(storage.dialect === "postgres" ? db : null);
@@ -69,14 +85,29 @@ function createApplication(options = {}) {
   const plans = pricedPlans(process.env.BILLING_TERM_PRICES);
   const lifecycle = process.env.LIFECYCLE_ENABLED === "true";
   const deletes = lifecycle && process.env.LIFECYCLE_DELETE_ENABLED === "true";
-  const billingEnabled = process.env.BILLING_ENABLED === "true" &&
-    (!production || Boolean(options.providers) || Boolean(
-      process.env.BILLING_TERM_PRICES && process.env.RAZORPAY_KEY_ID &&
-      process.env.RAZORPAY_KEY_SECRET && process.env.RAZORPAY_WEBHOOK_SECRET &&
-      process.env.BILLING_RECEIPT_FOOTER?.trim() && (process.env.JOBS_SECRET || "").length >= 32 &&
-      process.env.TAX_POLICY_CONFIRMED === "true" &&
-      process.env.RESEND_API_KEY && process.env.EMAIL_FROM
-    ));
+  const billingRequested = process.env.BILLING_ENABLED === "true";
+  const billingMissing = [
+    ["BILLING_TERM_PRICES", "approved term prices"],
+    ["RAZORPAY_KEY_ID", "Razorpay key id"],
+    ["RAZORPAY_KEY_SECRET", "Razorpay key secret"],
+    ["RAZORPAY_WEBHOOK_SECRET", "Razorpay webhook secret"],
+    ["BILLING_RECEIPT_FOOTER", "receipt footer"],
+    ["RESEND_API_KEY", "Resend API key"],
+    ["EMAIL_FROM", "sender email"],
+  ]
+    .filter(([key]) => !String(process.env[key] || "").trim())
+    .map(([, label]) => label);
+  if ((process.env.JOBS_SECRET || "").length < 32)
+    billingMissing.push("JOBS_SECRET (32+ characters)");
+  if (process.env.TAX_POLICY_CONFIRMED !== "true")
+    billingMissing.push("TAX_POLICY_CONFIRMED=true");
+  if (production && billingRequested && !options.providers && billingMissing.length)
+    throw new Error(
+      `BILLING_ENABLED is true but billing configuration is incomplete: ${billingMissing.join(", ")}. Refusing to start.`,
+    );
+  const billingEnabled =
+    billingRequested &&
+    (!production || Boolean(options.providers) || billingMissing.length === 0);
   const aiConfig = A.readConfig(process.env);
   if (production && aiConfig.enabled && !aiConfig.apiKey)
     throw new Error(

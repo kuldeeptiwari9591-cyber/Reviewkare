@@ -31,6 +31,10 @@ services:
         value: Singapore
       - key: DATABASE_REGION
         sync: false
+      # Render terminates TLS and appends the real client IP to X-Forwarded-For.
+      # The app uses the right-most entry, so per-client rate limits stay isolated.
+      - key: TRUST_PROXY
+        value: "true"
       - key: BILLING_ENABLED
         value: "false"
       - key: BILLING_TERM_PRICES

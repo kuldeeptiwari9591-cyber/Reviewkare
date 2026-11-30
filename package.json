@@ -10,6 +10,8 @@
     "refund:order": "node scripts/refund-order.js",
     "test:load": "node scripts/load-smoke.js",
     "test": "node --test tests/launch.test.js tests/ai.test.js tests/compose.test.js tests/google.test.js tests/postgres.test.js tests/billing.test.js tests/platform.test.js",
+    "verify": "npm run build && npm run typecheck && npm test",
+    "preflight": "node scripts/preflight.js",
     "typecheck": "tsc -p jsconfig.json",
     "lint": "node scripts/check.js",
     "migrate:postgres": "node scripts/migrate-postgres.js",
