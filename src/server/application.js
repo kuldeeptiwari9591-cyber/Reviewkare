@@ -78,6 +78,19 @@ function createApplication(options = {}) {
     rate = S.limiter(storage.dialect === "postgres" ? db : null);
   const milestones = createMilestones(db);
   const report = sentryReporter(process.env.SENTRY_DSN);
+  if (production && storage.dialect === "postgres" && !options.accountAuth) {
+    const missing = [
+      ["SUPABASE_URL", "Supabase project origin"],
+      ["SUPABASE_ANON_KEY", "Supabase anon key"],
+      ["SUPABASE_SERVICE_ROLE_KEY", "Supabase service-role key"],
+    ]
+      .filter(([key]) => !String(process.env[key] || "").trim())
+      .map(([, label]) => label);
+    if (missing.length)
+      throw new Error(
+        `Hosted authentication configuration incomplete: ${missing.join(", ")}. Refusing to start.`,
+      );
+  }
   const accountAuth =
     storage.dialect === "postgres"
       ? options.accountAuth || require("./auth").createAuth(origin)
@@ -137,6 +150,36 @@ function createApplication(options = {}) {
     operatorName: process.env.OPERATOR_NAME || "",
     supportEmail: process.env.SUPPORT_EMAIL || "",
     grievanceOfficer: process.env.GRIEVANCE_OFFICER || "",
+    blogAuthor: String(process.env.BLOG_AUTHOR_NAME || "").trim(),
+    blogAuthorUrl: (() => {
+      const value = String(process.env.BLOG_AUTHOR_URL || "").trim();
+      if (!value) return "";
+      try {
+        const url = new URL(value, origin);
+        return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+      } catch {
+        return "";
+      }
+    })(),
+    organizationSameAs: [
+      ...new Set(
+        String(process.env.ORGANIZATION_SAME_AS || "")
+          .split(",")
+          .map((value) => value.trim())
+          .map((value) => {
+            if (!/^https?:\/\//i.test(value)) return "";
+            try {
+              const url = new URL(value);
+              return ["http:", "https:"].includes(url.protocol)
+                ? url.href
+                : "";
+            } catch {
+              return "";
+            }
+          })
+          .filter(Boolean),
+      ),
+    ],
     hostingRegion: process.env.HOSTING_REGION || "",
     hostedAuth: Boolean(accountAuth),
     databaseRegion: process.env.DATABASE_REGION || "",
@@ -160,7 +203,16 @@ function createApplication(options = {}) {
     storage, provider, plans, operatorName: config.operatorName,
     receiptFooter: process.env.BILLING_RECEIPT_FOOTER || "",
   });
-  const jobs = createJobs({ storage, provider, billing, config, syncGoogle, accountAuth });
+  const googleTokenCache = new Map();
+  const jobs = createJobs({
+    storage,
+    provider,
+    billing,
+    config,
+    syncGoogle,
+    accountAuth,
+    onTenantDeleted: (tenantId) => googleTokenCache.delete(tenantId),
+  });
   const jobFlags = {
     lifecycle, deletes,
     payments: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
@@ -179,7 +231,13 @@ function createApplication(options = {}) {
       S.fail(403, "Workspace access is suspended. Contact support to request an export.");
   }
   const admin = accountAuth && process.env.ADMIN_ENABLED === "true"
-    ? createAdmin({ storage, accountAuth, plans, provider }) : null;
+    ? createAdmin({
+        storage,
+        accountAuth,
+        plans,
+        provider,
+        deleteWorkspace: (store) => deleteLocalWorkspace(store),
+      }) : null;
   const adminCookie = production ? "__Host-reviewkare_admin" : "reviewkare_admin";
   const sessionCookie = production
     ? "__Host-reviewkare_session"
@@ -428,8 +486,10 @@ function createApplication(options = {}) {
   }
   async function googleAccessToken(connection) {
     if (!connection) S.fail(409, "Connect Google Business Profile first.");
-    if (connection.accessToken && connection.accessExpires > Date.now() + 60000)
-      return connection.accessToken;
+    if (!connection.tenantId)
+      S.fail(409, "Reconnect Google Business Profile before trying again.");
+    const cached = googleTokenCache.get(connection.tenantId);
+    if (cached && cached.expires > Date.now() + 60000) return cached.token;
     let refreshToken = "";
     try {
       refreshToken = G.open(connection.refreshToken, googleConfig);
@@ -445,13 +505,14 @@ function createApplication(options = {}) {
         googleConfig,
         googleFetch,
       );
-      await storage.google.update(connection.tenantId, {
-        accessToken: token.accessToken,
-        accessExpires: Date.now() + token.expiresIn * 1000,
-        lastError: "",
+      googleTokenCache.set(connection.tenantId, {
+        token: token.accessToken,
+        expires: Date.now() + token.expiresIn * 1000,
       });
+      await storage.google.update(connection.tenantId, { lastError: "" });
       return token.accessToken;
     } catch (error) {
+      googleTokenCache.delete(connection.tenantId);
       await storage.google.update(connection.tenantId, {
         lastError: String(error && error.message).slice(0, 300),
       });
@@ -460,6 +521,26 @@ function createApplication(options = {}) {
         "Google refused the stored token. Reconnect Google Business Profile.",
       );
     }
+  }
+  async function deleteLocalWorkspace(store, email, expectedHash = "") {
+    await storage.transaction(async () => {
+      // Retain payment references separately for accounting; remove direct tenant association.
+      if (expectedHash) {
+        const current = await db
+          .prepare("SELECT hash FROM users WHERE email=?")
+          .get(email);
+        if (!current || current.hash !== expectedHash)
+          S.fail(409, "Credentials changed. Sign in again before retrying.");
+      }
+      await db
+        .prepare("UPDATE orders SET tenant_id=? WHERE tenant_id=?")
+        .run("deleted_" + S.random(), store.id);
+      await db.prepare("DELETE FROM requests WHERE tenant_id=?").run(store.id);
+      await db.prepare("DELETE FROM audit WHERE tenant_id=?").run(store.id);
+      await db.prepare("DELETE FROM ai_usage WHERE tenant_id=?").run(store.id);
+      await db.prepare("DELETE FROM tenants WHERE id=?").run(store.id);
+      googleTokenCache.delete(store.id);
+    });
   }
   function publicCandidate(candidate) {
     const model = A.findModel(candidate.model);
@@ -589,6 +670,7 @@ function createApplication(options = {}) {
       "Content-Security-Policy":
         "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://checkout.razorpay.com; script-src-attr 'none'; style-src 'self'; img-src 'self' data: https://*.razorpay.com; font-src 'self'; connect-src 'self' https://*.razorpay.com; frame-src https://*.razorpay.com; upgrade-insecure-requests",
       "Cache-Control": "no-store",
+      "Content-Language": "en-IN",
       Vary: "Accept-Encoding",
       "X-Request-Id": requestId,
     };
@@ -596,7 +678,11 @@ function createApplication(options = {}) {
       headers["Content-Security-Policy"] = headers[
         "Content-Security-Policy"
       ].replace("; upgrade-insecure-requests", "");
-    if (production) headers["Strict-Transport-Security"] = "max-age=31536000";
+    if (production)
+      headers["Strict-Transport-Security"] =
+        process.env.HSTS_INCLUDE_SUBDOMAINS === "true"
+          ? "max-age=31536000; includeSubDomains"
+          : "max-age=31536000";
     function send(
       status,
       content,
@@ -627,7 +713,10 @@ function createApplication(options = {}) {
     }
     const json = (status, data, extra) => send(status, data, undefined, extra);
     function html(title, body, privatePage = false, status = 200) {
-      if (privatePage) headers["X-Robots-Tag"] = "noindex, nofollow";
+      if (privatePage) {
+        headers["X-Robots-Tag"] = "noindex, nofollow";
+        headers["Cache-Control"] = "no-store";
+      } else headers["Cache-Control"] = "private, no-cache, must-revalidate";
       send(
         status,
         V.layout({
@@ -733,12 +822,7 @@ function createApplication(options = {}) {
         if (batch.failed) report("jobs", 503);
         return json(200, batch);
       }
-      const forwarded = req.headers["x-forwarded-for"];
-      // Forwarded addresses are ignored unless the operator explicitly trusts a sanitizing proxy.
-      const ip =
-        process.env.TRUST_PROXY === "true" && typeof forwarded === "string"
-          ? forwarded.split(",").at(-1).trim()
-          : req.socket.remoteAddress || "unknown";
+      const ip = S.clientIp(req, process.env.TRUST_PROXY === "true");
       await rate.check("all:" + ip, 300);
       if (/^\/(?:api\/)?admin(?:\/|$)/.test(pathname)) {
         headers["X-Robots-Tag"] = "noindex, nofollow";
@@ -1536,6 +1620,7 @@ function createApplication(options = {}) {
           return send(303, "", "text/plain", {
             Location: "/app/settings?google=no_location",
           });
+        googleTokenCache.delete(store.id);
         await storage.transaction(async () => {
           await storage.google.save(store.id, {
             googleEmail: "",
@@ -1544,8 +1629,6 @@ function createApplication(options = {}) {
             locationTitle,
             scopes: token.scope,
             refreshToken: G.seal(token.refreshToken, googleConfig),
-            accessToken: token.accessToken,
-            accessExpires: Date.now() + token.expiresIn * 1000,
           });
           await db
             .prepare("UPDATE capabilities SET used=1 WHERE hash=?")
@@ -1568,6 +1651,7 @@ function createApplication(options = {}) {
       }
       if (pathname === "/api/google/disconnect" && req.method === "POST") {
         requireAccess(store);
+        googleTokenCache.delete(store.id);
         await storage.google.remove(store.id);
         await storage.event(store.id, "google_disconnected");
         return json(200, {
@@ -2043,6 +2127,7 @@ function createApplication(options = {}) {
           if (proof.user?.id !== user.auth_user_id)
             S.fail(403, "Sign in again before deleting your account.");
           await accountAuth.deleteUser(user.auth_user_id);
+          await deleteLocalWorkspace(store, session.email);
           responseCookies.push(cookie(sessionCookie, "", 0));
           return json(200, {
             success: true,
@@ -2060,25 +2145,7 @@ function createApplication(options = {}) {
             400,
             "Confirm your password and type DELETE to remove the workspace.",
           );
-        await storage.transaction(async () => {
-          // Retain payment references separately for accounting; remove direct tenant association.
-          if (
-            (
-              await db
-                .prepare("SELECT hash FROM users WHERE email=?")
-                .get(session.email)
-            )?.hash !== user.hash
-          )
-            S.fail(409, "Credentials changed. Sign in again before retrying.");
-          await db
-            .prepare("UPDATE orders SET tenant_id=? WHERE tenant_id=?")
-            .run("deleted_" + S.random(), store.id);
-          await db
-            .prepare("DELETE FROM requests WHERE tenant_id=?")
-            .run(store.id);
-          await db.prepare("DELETE FROM audit WHERE tenant_id=?").run(store.id);
-          await db.prepare("DELETE FROM tenants WHERE id=?").run(store.id);
-        });
+        await deleteLocalWorkspace(store, session.email, user.hash);
         responseCookies.push(cookie(sessionCookie, "", 0));
         return json(200, {
           success: true,

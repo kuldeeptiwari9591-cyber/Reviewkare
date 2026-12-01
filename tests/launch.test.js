@@ -195,7 +195,7 @@ test("production-mode launch regressions with disposable data", async (t) => {
           assert.ok(!result.text.includes("cdn.tailwindcss.com"));
           assert.equal(
             result.response.headers.get("cache-control"),
-            "no-store",
+            "private, no-cache, must-revalidate",
           );
           assert.equal(
             (result.text.match(/<title>/g) || []).length,

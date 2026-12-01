@@ -55,8 +55,13 @@ only after its checks pass.
 | `AI_DRAFTS_ENABLED` + `OPENROUTER_API_KEY` | optional | Validate every ID in `src/server/ai-models.js` first |
 | `JOBS_SECRET` | paid/full | 32+ chars; also protects `/api/internal/ops` |
 | `SENTRY_DSN` | recommended | Hosted Sentry project DSN only |
+| `BLOG_AUTHOR_NAME`, `BLOG_AUTHOR_URL` | recommended | Named Person author in blog metadata/JSON-LD; without it the Organization is the author |
+| `ORGANIZATION_SAME_AS` | optional | Comma-separated profile URLs for Organization `sameAs` |
+| `SITE_MODIFIED` | optional | `YYYY-MM-DD`; update when marketing copy changes |
+| `HSTS_INCLUDE_SUBDOMAINS` | optional | `true` only after every subdomain is HTTPS-only |
 
-Full list: `.env.example`.
+Full list: `.env.example`. A fill-in template for a free Render + Supabase deployment is in
+[`RENDER_ENV.md`](RENDER_ENV.md).
 
 ## Production deploy (Render)
 
@@ -95,10 +100,11 @@ Verify a full test-mode purchase, webhook replay, receipt email, and refund befo
 | Health check | `GET /api/health` | — |
 | Ops counts (secret) | `GET /api/internal/ops` | — |
 | SQLite backup | `DATA_DIR=... BACKUP_DIR=... npm run backup` | SQLite only |
-| Provider reconcile | `DATA_DIR=... npm run reconcile` | SQLite only |
+| Provider reconcile | `npm run reconcile` | Postgres (`DATABASE_URL`) or SQLite (`DATA_DIR`) |
+| Request summary | `npm run requests` or `npm run requests -- --details` | Postgres (`DATABASE_URL`) or SQLite (`DATA_DIR`) |
 | Refund request | `npm run refund:order -- ...` | Postgres only |
 
-Schedule `jobs:tick` every few minutes (cron or Render cron job). Back up Postgres with your
+Schedule `jobs:tick` every few minutes with cron, GitHub Actions, or another scheduler. Back up Postgres with your
 provider; the bundled `backup` script only covers SQLite.
 
 ## Security notes
@@ -113,21 +119,20 @@ provider; the bundled `backup` script only covers SQLite.
 ## SEO and indexing
 
 Public pages are indexable with self-canonicals, unique titles/descriptions, a sitemap, and
-JSON-LD. Private pages are `noindex` and disallowed in `robots.txt`. Two known follow-ups:
-
-- Public HTML currently sends `Cache-Control: no-store`; prefer
-  `public, max-age=0, must-revalidate` for marketing pages.
-- Blog posts use the Organization as author; add a named author with `sameAs` for stronger
-  E-E-A-T.
+JSON-LD. Private pages are `noindex` and disallowed in `robots.txt`. Public HTML now sends
+`Cache-Control: private, no-cache, must-revalidate` instead of `no-store`; a shared CDN cache
+still needs CSRF-free page variants. Blog posts use a named `Person` author and
+`Organization.sameAs` when the author/profile variables are set.
 
 ## Known limitations
 
 - Render Free spins down and has no persistent disk.
-- `backup`, `reconcile`, and `requests` scripts are SQLite-only; `refund-order` is Postgres-only.
-- AI model IDs must be validated against OpenRouter before enabling AI.
+- `backup` is SQLite-only; back up Postgres with your provider. `refund-order` is Postgres-only.
+- AI model IDs are an allowlist and unknown IDs fail startup. IDs were checked against
+  OpenRouter on 2026-11-30; re-verify prices/availability when enabling AI.
 - Typecheck covers only the four files listed in `jsconfig.json`; CI is the real gate.
 
 ## Tests
 
-`npm run verify` runs the syntax/asset build, typecheck, and the seven test suites. CI uses
+`npm run verify` runs the syntax/asset build, typecheck, and the eight test suites. CI uses
 Node 24.22.1 and also runs `npm audit --omit=dev --audit-level=moderate`.

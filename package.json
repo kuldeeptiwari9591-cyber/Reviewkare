@@ -9,7 +9,7 @@
     "jobs:tick": "node scripts/run-jobs.js",
     "refund:order": "node scripts/refund-order.js",
     "test:load": "node scripts/load-smoke.js",
-    "test": "node --test tests/launch.test.js tests/ai.test.js tests/compose.test.js tests/google.test.js tests/postgres.test.js tests/billing.test.js tests/platform.test.js",
+    "test": "node --test tests/launch.test.js tests/ai.test.js tests/compose.test.js tests/google.test.js tests/postgres.test.js tests/billing.test.js tests/platform.test.js tests/security.test.js",
     "verify": "npm run build && npm run typecheck && npm test",
     "preflight": "node scripts/preflight.js",
     "typecheck": "tsc -p jsconfig.json",
@@ -17,7 +17,8 @@
     "migrate:postgres": "node scripts/migrate-postgres.js",
     "import:postgres": "node scripts/import-sqlite-postgres.js",
     "backup": "node scripts/backup.js",
-    "reconcile": "node scripts/reconcile.js"
+    "reconcile": "node scripts/reconcile.js",
+    "requests": "node scripts/requests.js"
   },
   "engines": {
     "node": ">=24.22.1 <25"

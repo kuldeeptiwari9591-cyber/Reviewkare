@@ -62,11 +62,11 @@ const MODELS = [
     free: false,
   },
   {
-    id: "openai/gpt-5-nano",
-    label: "GPT-5 Nano",
+    id: "openai/gpt-5.4-nano",
+    label: "GPT-5.4 Nano",
     style: "Direct",
-    promptPrice: 0.05,
-    completionPrice: 0.4,
+    promptPrice: 0.2,
+    completionPrice: 1.25,
     free: false,
   },
   {
@@ -89,8 +89,8 @@ const MODELS = [
     id: "deepseek/deepseek-v4-flash-0731",
     label: "DeepSeek V4 Flash",
     style: "Plain English",
-    promptPrice: 0.06,
-    completionPrice: 0.18,
+    promptPrice: 0.0456,
+    completionPrice: 0.27,
     free: false,
   },
 ];

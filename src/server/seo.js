@@ -9,7 +9,14 @@ const BLOG = require("./blog");
 const INDEX =
   "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
 const NOINDEX = "noindex, follow";
-const SITE_MODIFIED = "2026-11-20";
+const candidateModified = String(process.env.SITE_MODIFIED || "").trim();
+const SITE_MODIFIED =
+  /^\d{4}-\d{2}-\d{2}$/.test(candidateModified) &&
+  !Number.isNaN(Date.parse(candidateModified + "T00:00:00Z")) &&
+  new Date(candidateModified + "T00:00:00Z").toISOString().slice(0, 10) ===
+    candidateModified
+    ? candidateModified
+    : "2026-11-20";
 
 const PAGES = {
   "/": {
@@ -236,6 +243,11 @@ function organization(origin, config = {}) {
       "Review collection and Google Business Profile reply management for local businesses.",
     knowsLanguage: ["en-IN"],
   };
+  if (
+    Array.isArray(config.organizationSameAs) &&
+    config.organizationSameAs.length
+  )
+    node.sameAs = config.organizationSameAs;
   if (config.supportEmail) {
     node.email = config.supportEmail;
     node.contactPoint = [
@@ -384,7 +396,18 @@ function schemaFor({ pathname, origin, config = {}, faqs = null }) {
       dateModified: article.updated,
       articleSection: article.topic,
       inLanguage: "en-IN",
-      author: { "@id": origin + "/#organization" },
+      author: config.blogAuthor
+        ? {
+            "@type": "Person",
+            name: config.blogAuthor,
+            ...(config.blogAuthorUrl
+              ? {
+                  url: config.blogAuthorUrl,
+                  sameAs: [config.blogAuthorUrl],
+                }
+              : {}),
+          }
+        : { "@id": origin + "/#organization" },
       publisher: { "@id": origin + "/#organization" },
       mainEntityOfPage: {
         "@id": absolute(origin, meta.canonicalPath) + "#webpage",

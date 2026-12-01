@@ -8,7 +8,7 @@ const DAY = 86400000;
 const SCOPE = 30 * 60000;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-function createAdmin({ storage, accountAuth, plans, provider }) {
+function createAdmin({ storage, accountAuth, plans, provider, deleteWorkspace }) {
   const { db } = storage;
   const ready = async (id) => uuid.test(id || "") && Boolean(
     (await db.prepare("SELECT reviewkare.is_platform_admin(?::uuid) AS allowed").get(id))?.allowed,
@@ -170,6 +170,7 @@ function createAdmin({ storage, accountAuth, plans, provider }) {
         S.fail(409, "This workspace requires database-operator review before deletion.");
       await audit(actor.admin_id, "deletion_requested", id, reason);
       await accountAuth.deleteUser(owner.auth_user_id);
+      if (deleteWorkspace) await deleteWorkspace(store);
       await audit(actor.admin_id, "workspace_deleted", id, reason);
       return { redirect: "/admin/workspaces" };
     }

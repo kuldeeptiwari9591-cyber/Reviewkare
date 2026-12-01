@@ -22,7 +22,7 @@ function indiaMorning(timestamp) {
   return Date.parse(date + "T09:00:00+05:30");
 }
 
-function createJobs({ storage, provider, billing, config, syncGoogle, accountAuth }) {
+function createJobs({ storage, provider, billing, config, syncGoogle, accountAuth, onTenantDeleted = () => {} }) {
   const { db } = storage;
   const syncInterval = (store) => (config.plans?.[store.plan.tier]?.syncMinutes || 20) * MINUTE;
   async function schedule(now, { lifecycle, payments, google, deletes }) {
@@ -148,7 +148,6 @@ function createJobs({ storage, provider, billing, config, syncGoogle, accountAut
         : "Your paid access ends on " + date + ". Open " + config.origin + "/app/billing to renew or export your workspace.";
       await provider.sendMail(store.user.email, subject, text, { idempotencyKey: job.id });
       return job.kind === "account.notice" ? { delivered: true } : undefined;
-      return;
     }
     if (job.kind === "account.delete" && flags.deletes && phase === "delete_due") {
       for (const offset of [150, 170]) {
@@ -179,7 +178,19 @@ function createJobs({ storage, provider, billing, config, syncGoogle, accountAut
         return user;
       });
       if (owner && accountAuth) await accountAuth.deleteUser(owner.auth_user_id);
-      if (owner) await storage.event(null, "workspace_retention_deleted");
+      if (owner && accountAuth) {
+        await storage.transaction(async () => {
+          await db.prepare("UPDATE orders SET tenant_id=? WHERE tenant_id=?").run("deleted_" + S.random(), store.id);
+          await db.prepare("DELETE FROM requests WHERE tenant_id=?").run(store.id);
+          await db.prepare("DELETE FROM ai_usage WHERE tenant_id=?").run(store.id);
+          await db.prepare("UPDATE audit SET tenant_id=NULL WHERE tenant_id=?").run(store.id);
+          await db.prepare("DELETE FROM tenants WHERE id=?").run(store.id);
+        });
+      }
+      if (owner) {
+        onTenantDeleted(store.id);
+        await storage.event(null, "workspace_retention_deleted");
+      }
     }
   }
 

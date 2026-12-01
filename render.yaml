@@ -19,6 +19,8 @@ services:
         value: https://reviewkare.in
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_CA_CERT
+        sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY
@@ -44,6 +46,8 @@ services:
       - key: TAX_POLICY_CONFIRMED
         value: "false"
       - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_PREVIOUS_SECRET
         sync: false
       - key: JOBS_SECRET
         sync: false
@@ -79,10 +83,26 @@ services:
         value: https://reviewkare.in/api/google/callback
       - key: TOKEN_ENCRYPTION_KEY
         sync: false
+      - key: TOKEN_ENCRYPTION_KEY_ID
+        value: v1
+      - key: TOKEN_ENCRYPTION_PREVIOUS_KEY
+        sync: false
+      - key: TOKEN_ENCRYPTION_PREVIOUS_KEY_ID
+        sync: false
       - key: GOOGLE_SITE_VERIFICATION
         sync: false
       - key: BING_SITE_VERIFICATION
         sync: false
+      - key: BLOG_AUTHOR_NAME
+        sync: false
+      - key: BLOG_AUTHOR_URL
+        sync: false
+      - key: ORGANIZATION_SAME_AS
+        sync: false
+      - key: SITE_MODIFIED
+        sync: false
+      - key: HSTS_INCLUDE_SUBDOMAINS
+        value: "false"
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET
@@ -95,6 +115,10 @@ services:
         value: https://openrouter.ai/api/v1
       - key: AI_MODELS
         sync: false
+      - key: AI_REQUEST_TIMEOUT_MS
+        value: "8000"
+      - key: AI_TOTAL_TIMEOUT_MS
+        value: "12000"
       - key: AI_REDACT_PII
         value: "true"
       - key: AI_MONTHLY_GENERATIONS

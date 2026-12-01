@@ -169,7 +169,7 @@ function layout({
       : "",
   ].join("");
   const articleTags = article
-    ? `<meta property="article:published_time" content="${e(article.date)}"><meta property="article:modified_time" content="${e(article.updated)}"><meta property="article:section" content="${e(article.topic)}"><meta property="article:author" content="ReviewKare">`
+    ? `<meta property="article:published_time" content="${e(article.date)}"><meta property="article:modified_time" content="${e(article.updated)}"><meta property="article:section" content="${e(article.topic)}"><meta property="article:author" content="${e(config.blogAuthor || config.operatorName || "ReviewKare")}">`
     : "";
   const scene = pathname === "/";
   const current = (href) =>
@@ -394,7 +394,7 @@ const faqGroups = [
       ],
       [
         "Where is my data stored?",
-        "In the deployment's SQLite database, isolated per workspace. Google refresh tokens are encrypted at rest and can be removed by disconnecting at any time.",
+        "In the operator-configured database (SQLite on a persistent disk or a managed PostgreSQL instance), isolated per workspace. Google refresh tokens are encrypted at rest and can be removed by disconnecting at any time.",
       ],
     ],
   ],

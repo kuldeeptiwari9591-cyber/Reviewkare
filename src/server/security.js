@@ -102,6 +102,17 @@ async function readBody(req) {
     fail(400, "Send a valid JSON object.");
   }
 }
+function clientIp(req, trustProxy = false) {
+  const forwarded = req.headers?.["x-forwarded-for"];
+  if (trustProxy && typeof forwarded === "string") {
+    const parts = forwarded
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    if (parts.length) return parts.at(-1);
+  }
+  return req.socket?.remoteAddress || "unknown";
+}
 function limiter(db) {
   if (db)
     return {
@@ -158,5 +169,6 @@ module.exports = {
   redirect,
   readBody,
   readRawBody,
+  clientIp,
   limiter,
 };

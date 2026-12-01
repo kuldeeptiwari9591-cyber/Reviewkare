@@ -134,6 +134,11 @@ function createStorage(driver) {
           .run(now - 60000);
       if (driver.dialect === "postgres")
         await db.prepare("DELETE FROM platform_sessions WHERE expires<=?").run(now);
+      await db
+        .prepare(
+          "UPDATE google_connections SET access_token=NULL, access_expires=0 WHERE access_token IS NOT NULL",
+        )
+        .run();
       if (googleRetention)
         await db.prepare("DELETE FROM reviews WHERE source='google' AND created_at<=?")
           .run(now - 30 * 86400000);
@@ -542,14 +547,16 @@ function createStorage(driver) {
         locationTitle: row.location_title || "",
         scopes: row.scopes || "",
         refreshToken: row.refresh_token,
-        accessToken: row.access_token || "",
-        accessExpires: Number(row.access_expires) || 0,
         connectedAt: new Date(row.connected_at).toISOString(),
         lastSync: row.last_sync ? new Date(row.last_sync).toISOString() : null,
         lastError: row.last_error || "",
       };
     },
     async save(tenantId, connection) {
+      const connectedAt = Date.parse(connection.connectedAt);
+      const lastSync = connection.lastSync
+        ? Date.parse(connection.lastSync)
+        : null;
       await db
         .prepare(
           `INSERT INTO google_connections
@@ -576,10 +583,10 @@ function createStorage(driver) {
           connection.locationTitle || null,
           connection.scopes || "",
           connection.refreshToken,
-          connection.accessToken || null,
-          Number(connection.accessExpires) || 0,
-          Date.now(),
-          connection.lastSync ? Date.parse(connection.lastSync) : null,
+          null,
+          0,
+          Number.isFinite(connectedAt) ? connectedAt : Date.now(),
+          Number.isFinite(lastSync) ? lastSync : null,
           connection.lastError || null,
         );
       return await google.get(tenantId);

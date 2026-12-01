@@ -21,7 +21,7 @@ function createAuth(origin, env = process.env, fetcher = fetch) {
   async function request(
     path,
     body,
-    { method = "POST", token, admin = false } = {},
+    { method = "POST", token, admin = false, allow404 = false } = {},
   ) {
     const apiKey = admin ? env.SUPABASE_SERVICE_ROLE_KEY : key;
     if (!apiKey)
@@ -48,6 +48,7 @@ function createAuth(origin, env = process.env, fetcher = fetch) {
       S.fail(429, "Too many account requests. Try again later.");
     if (response.status >= 500)
       S.fail(503, "Account service is temporarily unavailable.");
+    if (response.status === 404 && allow404) return {};
     if (!response.ok)
       S.fail(
         400,
@@ -111,6 +112,7 @@ function createAuth(origin, env = process.env, fetcher = fetch) {
       request("/admin/users/" + encodeURIComponent(id), undefined, {
         method: "DELETE",
         admin: true,
+        allow404: true,
       }),
     googleUrl(verifier) {
       const url = new URL(endpoint + "/authorize");

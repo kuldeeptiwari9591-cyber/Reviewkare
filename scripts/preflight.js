@@ -43,6 +43,33 @@ if (production && !hasPostgres)
   warnings.push(
     "SQLite in production needs DATA_DIR on a persistent disk; ephemeral storage loses data",
   );
+if (hasPostgres) {
+  for (const key of [
+    "SUPABASE_URL",
+    "SUPABASE_ANON_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+  ])
+    requireValue(key, key === "SUPABASE_URL" ? "Supabase project origin" : "Supabase key");
+  const supabaseUrl = value("SUPABASE_URL");
+  if (supabaseUrl) {
+    let parsedSupabase;
+    try {
+      parsedSupabase = new URL(supabaseUrl);
+    } catch {
+      problems.push("SUPABASE_URL is not a valid URL");
+    }
+    if (
+      parsedSupabase &&
+      (parsedSupabase.protocol !== "https:" ||
+        parsedSupabase.username ||
+        parsedSupabase.password ||
+        parsedSupabase.pathname !== "/" ||
+        parsedSupabase.search ||
+        parsedSupabase.hash)
+    )
+      problems.push("SUPABASE_URL must be an HTTPS project origin without a path");
+  }
+}
 if (production && value("TRUST_PROXY") !== "true")
   warnings.push(
     "TRUST_PROXY is not true; behind a proxy all clients share one rate-limit bucket",

@@ -12,6 +12,6 @@ Verified 21 November 2026 with Node 24.22.1. Result: local acceptance passed wit
 | Release checks | Pass locally | Phase 1 baseline had 66 passing tests. The build and configured TypeScript check passed. jsconfig currently scopes compilation and disables semantic JavaScript checking. |
 | Live Render and Supabase cutover | Pending | Exercise the real pooler, email confirmation, Resend SMTP, Google OAuth, production rate limits and redirects in staging. Scheduled database checks are pending. |
 | Credential rotation and Git history cleanup | Pending | Requires provider access and explicit authorization for a history rewrite. |
-| Platform administrator TOTP | Pending | The app has no platform-admin routes. Verify TOTP when that access is implemented. |
+| Platform administrator TOTP | Partial | Admin routes (`/admin`, TOTP) exist; live TOTP enrollment and recovery still need staging verification. |
 
 The installed GSD skill entry files were available. Their referenced workflow and template files were missing, so this log records acceptance checks performed directly against the supplied phase specification.
