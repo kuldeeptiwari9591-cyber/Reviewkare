@@ -24,7 +24,7 @@ GRANT reviewkare_app TO reviewkare_web;
 
 ## Render environment
 
-Set DATABASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY. Keep the database URL and service-role key server-side. The service-role key is used for account deletion. Set BASE_URL to the exact site origin, OPERATOR_NAME to the legal operator, SUPPORT_EMAIL to the operator's support or grievance email, HOSTING_REGION to the actual Render region, and DATABASE_REGION to the actual Supabase region. Remove DATA_DIR from the Render Free service. Start with node server.js and confirm /api/health reports storage postgres. For an existing service created manually, enter these settings in its Render dashboard. Use npm ci --include=dev && npm run build && npm run typecheck && npm test as the build command.
+Set DATABASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY. Keep the database URL and service-role key server-side. The service-role key is used for account deletion. Set BASE_URL to the exact site origin, OPERATOR_NAME to the legal operator, SUPPORT_EMAIL to the operator's support or grievance email, HOSTING_REGION to the actual Render region, and DATABASE_REGION to the actual Supabase region. Start with node server.js and confirm /api/health reports storage postgres. For an existing service created manually, enter these settings in its Render dashboard. Use npm ci --include=dev && npm run build && npm run typecheck && npm test as the build command.
 
 For client-IP limits, verify that the trusted Render ingress puts the visitor IP in the rightmost X-Forwarded-For position before setting TRUST_PROXY=true. [Render client IP guidance](https://render.com/articles/how-render-handles-ddos-attacks)
 

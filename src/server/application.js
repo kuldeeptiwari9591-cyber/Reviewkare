@@ -33,14 +33,12 @@ function createApplication(options = {}) {
     options.allowHttpForTests !== true
   )
     throw new Error("Production BASE_URL must use HTTPS.");
-  if (production && !options.storage && !process.env.DATA_DIR)
-    throw new Error(
-      "Set DATA_DIR to a persistent disk before starting production.",
-    );
+  if (production && !options.storage && !process.env.DATABASE_URL)
+    throw new Error("DATABASE_URL is required before starting production.");
   if (production) {
     const required = {
       BASE_URL: "public base URL",
-      ...(!options.storage ? { DATA_DIR: "persistent data directory" } : {}),
+      ...(!options.storage ? { DATABASE_URL: "Postgres connection string" } : {}),
       OPERATOR_NAME: "operator legal/business name",
       SUPPORT_EMAIL: "support or grievance email",
       HOSTING_REGION: "hosting region",
@@ -57,13 +55,13 @@ function createApplication(options = {}) {
   }
   const storage =
     options.storage ||
-    openStorage(process.env.DATA_DIR || path.join(__dirname, "../../.runtime"));
+    openStorage(path.join(__dirname, "../../.runtime"));
   if (production && !options.storage && !options.allowHttpForTests && storage.dialect !== "postgres")
     console.warn(
       JSON.stringify({
         event: "storage_warning",
         message:
-          "Production is using SQLite. Set DATABASE_URL or guarantee DATA_DIR is a persistent disk; ephemeral storage loses data on restart.",
+          "Production is using SQLite. Set DATABASE_URL; ephemeral storage loses data on restart.",
       }),
     );
   if (production && !options.allowHttpForTests && process.env.TRUST_PROXY !== "true")
@@ -2629,6 +2627,8 @@ function createApplication(options = {}) {
   return { server, storage, close, config, cleanupStorage, runJobs: () => jobs.tick(Date.now(), jobFlags, { limit: 100, budget: 300000 }) };
 }
 async function start() {
+  if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL)
+    throw new Error("DATABASE_URL is required before starting production.");
   const storage = process.env.DATABASE_URL
     ? await require("./postgres").openPostgres(process.env.DATABASE_URL)
     : undefined;

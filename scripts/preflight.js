@@ -37,12 +37,8 @@ if (support && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(support))
 requireValue("HOSTING_REGION", "hosting region");
 
 const hasPostgres = Boolean(value("DATABASE_URL"));
-if (!hasPostgres && !value("DATA_DIR"))
-  problems.push("DATABASE_URL or DATA_DIR (storage)");
-if (production && !hasPostgres)
-  warnings.push(
-    "SQLite in production needs DATA_DIR on a persistent disk; ephemeral storage loses data",
-  );
+if (!hasPostgres)
+  problems.push("DATABASE_URL (Postgres connection string)");
 if (hasPostgres) {
   for (const key of [
     "SUPABASE_URL",

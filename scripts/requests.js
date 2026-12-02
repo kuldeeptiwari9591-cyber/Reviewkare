@@ -30,6 +30,6 @@ async function main() {
   }
 }
 main().catch(() => {
-  console.error("Request summary failed. Check DATABASE_URL or DATA_DIR.");
+  console.error("Request summary failed. Check DATABASE_URL or SQLITE_DIR.");
   process.exitCode = 1;
 });

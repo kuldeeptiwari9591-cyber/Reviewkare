@@ -21,9 +21,8 @@ npm run dev            # http://localhost:3000
 npm run verify         # build + typecheck + full test suite
 ```
 
-The app uses SQLite under `DATA_DIR` when `DATABASE_URL` is empty. Production requires a
-valid `BASE_URL`, `OPERATOR_NAME`, `SUPPORT_EMAIL`, `HOSTING_REGION`, and a storage target,
-otherwise it refuses to start.
+Local work uses SQLite under `.runtime`. Production requires `DATABASE_URL` plus valid
+`BASE_URL`, `OPERATOR_NAME`, `SUPPORT_EMAIL`, and `HOSTING_REGION`, otherwise it refuses to start.
 
 ## Launch modes
 
@@ -45,7 +44,7 @@ only after its checks pass.
 |---|---|---|
 | `BASE_URL` | yes | Canonical HTTPS origin, e.g. `https://reviewkare.in` |
 | `OPERATOR_NAME`, `SUPPORT_EMAIL`, `HOSTING_REGION` | yes | Shown in legal copy; startup fails without them |
-| `DATABASE_URL` | production | Supabase pooler connection; enables Postgres |
+| `DATABASE_URL` | production | Required; Supabase pooler connection |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | with Postgres | Auth project origin and public key |
 | `SUPABASE_SERVICE_ROLE_KEY` | account deletion | Server-only; never expose |
 | `TRUST_PROXY` | behind a proxy | `true` on Render; the app uses the right-most `X-Forwarded-For` entry |
@@ -66,8 +65,7 @@ Full list: `.env.example`. A fill-in template for a free Render + Supabase deplo
 ## Production deploy (Render)
 
 1. Create the service from `render.yaml` and set the `sync: false` variables in the dashboard.
-2. Point `DATABASE_URL` at Supabase. Without it the app falls back to SQLite, which needs
-   `DATA_DIR` on a persistent disk — Render Free has neither, so use Postgres or a paid plan.
+2. Point `DATABASE_URL` at Supabase. Production refuses to start without it.
 3. Apply migrations with an operator-only connection:
 
    ```bash
@@ -99,9 +97,9 @@ Verify a full test-mode purchase, webhook replay, receipt email, and refund befo
 | Run queued jobs | `npm run jobs:tick` | Postgres or SQLite |
 | Health check | `GET /api/health` | — |
 | Ops counts (secret) | `GET /api/internal/ops` | — |
-| SQLite backup | `DATA_DIR=... BACKUP_DIR=... npm run backup` | SQLite only |
-| Provider reconcile | `npm run reconcile` | Postgres (`DATABASE_URL`) or SQLite (`DATA_DIR`) |
-| Request summary | `npm run requests` or `npm run requests -- --details` | Postgres (`DATABASE_URL`) or SQLite (`DATA_DIR`) |
+| SQLite backup | `SQLITE_DIR=... BACKUP_DIR=... npm run backup` | SQLite only |
+| Provider reconcile | `npm run reconcile` | Postgres (`DATABASE_URL`) or SQLite (`SQLITE_DIR`) |
+| Request summary | `npm run requests` or `npm run requests -- --details` | Postgres (`DATABASE_URL`) or SQLite (`SQLITE_DIR`) |
 | Refund request | `npm run refund:order -- ...` | Postgres only |
 
 Schedule `jobs:tick` every few minutes with cron, GitHub Actions, or another scheduler. Back up Postgres with your

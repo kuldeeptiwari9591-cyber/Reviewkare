@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { createApplication } = require("../src/server/application");
+const { openStorage } = require("../src/server/storage");
 const { validateDraft, buildPrompt, redactPii } = require("../src/server/ai");
 const { FREE_MODELS } = require("../src/server/ai-models");
 
@@ -34,7 +35,6 @@ test("multi-model AI drafting with mocked OpenRouter transport", async (t) => {
   Object.assign(process.env, {
     NODE_ENV: "test",
     BASE_URL: "http://127.0.0.1:3000",
-    DATA_DIR: directory,
     AI_DRAFTS_ENABLED: "true",
     OPENROUTER_API_KEY: KEY,
     OPENROUTER_BASE_URL: "https://openrouter.test/api/v1",
@@ -96,6 +96,7 @@ test("multi-model AI drafting with mocked OpenRouter transport", async (t) => {
   }
 
   let app = createApplication({
+    storage: openStorage(directory),
     aiTransport: transport,
     allowHttpForTests: true,
   });
@@ -500,11 +501,11 @@ test("multi-model AI drafting with mocked OpenRouter transport", async (t) => {
       const disabledDir = fs.mkdtempSync(
         path.join(os.tmpdir(), "reviewkare-ai-off-"),
       );
-      process.env.DATA_DIR = disabledDir;
       process.env.AI_DRAFTS_ENABLED = "false";
       let disabled = null;
       try {
         disabled = createApplication({
+          storage: openStorage(disabledDir),
           aiTransport: () => {
             throw new Error("transport must not be called");
           },

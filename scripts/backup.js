@@ -3,14 +3,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { DatabaseSync: Database, backup } = require("node:sqlite");
 async function main() {
-  if (!process.env.DATA_DIR || !process.env.BACKUP_DIR)
+  if (!process.env.SQLITE_DIR || !process.env.BACKUP_DIR)
     throw new Error(
-      "Set DATA_DIR and BACKUP_DIR explicitly. Copy backups off the service disk separately.",
+      "Set SQLITE_DIR and BACKUP_DIR explicitly. Copy backups off the service disk separately.",
     );
   const destination = path.resolve(process.env.BACKUP_DIR);
   fs.mkdirSync(destination, { recursive: true, mode: 0o700 });
   const db = new Database(
-    path.join(process.env.DATA_DIR, "reviewkare.sqlite"),
+    path.join(process.env.SQLITE_DIR, "reviewkare.sqlite"),
     { readOnly: true },
   );
   const file = path.join(

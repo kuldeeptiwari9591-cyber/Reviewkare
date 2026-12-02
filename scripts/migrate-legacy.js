@@ -5,10 +5,10 @@ const path = require("node:path");
 const S = require("../src/server/security");
 const { openStorage } = require("../src/server/storage");
 async function main() {
-  if (!process.env.LEGACY_DATA_DIR || !process.env.DATA_DIR)
-    throw new Error("Set separate LEGACY_DATA_DIR and DATA_DIR paths.");
-  const source = path.resolve(process.env.LEGACY_DATA_DIR),
-    destination = path.resolve(process.env.DATA_DIR);
+  if (!process.env.LEGACY_SOURCE_DIR || !process.env.SQLITE_DIR)
+    throw new Error("Set separate LEGACY_SOURCE_DIR and SQLITE_DIR paths.");
+  const source = path.resolve(process.env.LEGACY_SOURCE_DIR),
+    destination = path.resolve(process.env.SQLITE_DIR);
   if (source === destination)
     throw new Error("Source and destination must differ.");
   const registry = JSON.parse(

@@ -8,6 +8,7 @@ const crypto = require("node:crypto");
 const { spawnSync } = require("node:child_process");
 const { DatabaseSync: Database, backup } = require("node:sqlite");
 const { createApplication } = require("../src/server/application");
+const { openStorage } = require("../src/server/storage");
 const realProviders = require("../src/server/providers");
 
 test("prepaid terms clamp calendar month ends and stack on current access", () => {
@@ -38,7 +39,6 @@ test("production-mode launch regressions with disposable data", async (t) => {
   Object.assign(process.env, {
     NODE_ENV: "production",
     BASE_URL: "http://127.0.0.1:3000",
-    DATA_DIR: directory,
     BILLING_ENABLED: "true",
     OPERATOR_NAME: "Test Operator",
     SUPPORT_EMAIL: "support@example.test",
@@ -81,7 +81,7 @@ test("production-mode launch regressions with disposable data", async (t) => {
       throw new Error("Unexpected provider endpoint");
     },
   };
-  let app = createApplication({ providers, allowHttpForTests: true });
+  let app = createApplication({ storage: openStorage(directory), providers, allowHttpForTests: true });
   await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
   let base = "http://127.0.0.1:" + app.server.address().port;
   class Client {
@@ -789,7 +789,7 @@ test("production-mode launch regressions with disposable data", async (t) => {
       async () => {
         await new Promise((resolve) => app.server.close(resolve));
         await app.close();
-        app = createApplication({ providers, allowHttpForTests: true });
+        app = createApplication({ storage: openStorage(directory), providers, allowHttpForTests: true });
         await new Promise((resolve) =>
           app.server.listen(0, "127.0.0.1", resolve),
         );
@@ -857,8 +857,8 @@ test("production-mode launch regressions with disposable data", async (t) => {
         );
         const env = {
           ...process.env,
-          LEGACY_DATA_DIR: legacy,
-          DATA_DIR: destination,
+          LEGACY_SOURCE_DIR: legacy,
+          SQLITE_DIR: destination,
         };
         const dry = spawnSync(process.execPath, ["scripts/migrate-legacy.js"], {
           env,
