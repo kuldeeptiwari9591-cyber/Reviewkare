@@ -33,12 +33,9 @@ function createApplication(options = {}) {
     options.allowHttpForTests !== true
   )
     throw new Error("Production BASE_URL must use HTTPS.");
-  if (production && !options.storage && !process.env.DATABASE_URL)
-    throw new Error("DATABASE_URL is required before starting production.");
   if (production) {
     const required = {
       BASE_URL: "public base URL",
-      ...(!options.storage ? { DATABASE_URL: "Postgres connection string" } : {}),
       OPERATOR_NAME: "operator legal/business name",
       SUPPORT_EMAIL: "support or grievance email",
       HOSTING_REGION: "hosting region",
@@ -2627,8 +2624,6 @@ function createApplication(options = {}) {
   return { server, storage, close, config, cleanupStorage, runJobs: () => jobs.tick(Date.now(), jobFlags, { limit: 100, budget: 300000 }) };
 }
 async function start() {
-  if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL)
-    throw new Error("DATABASE_URL is required before starting production.");
   const storage = process.env.DATABASE_URL
     ? await require("./postgres").openPostgres(process.env.DATABASE_URL)
     : undefined;

@@ -21,8 +21,9 @@ npm run dev            # http://localhost:3000
 npm run verify         # build + typecheck + full test suite
 ```
 
-Local work uses SQLite under `.runtime`. Production requires `DATABASE_URL` plus valid
-`BASE_URL`, `OPERATOR_NAME`, `SUPPORT_EMAIL`, and `HOSTING_REGION`, otherwise it refuses to start.
+Local work uses SQLite under `.runtime`. Production starts with ephemeral SQLite when
+`DATABASE_URL` is empty; set it before storing real customer data. `BASE_URL`, `OPERATOR_NAME`,
+`SUPPORT_EMAIL`, and `HOSTING_REGION` are still required.
 
 ## Launch modes
 
@@ -44,7 +45,7 @@ only after its checks pass.
 |---|---|---|
 | `BASE_URL` | yes | Canonical HTTPS origin, e.g. `https://reviewkare.in` |
 | `OPERATOR_NAME`, `SUPPORT_EMAIL`, `HOSTING_REGION` | yes | Shown in legal copy; startup fails without them |
-| `DATABASE_URL` | production | Required; Supabase pooler connection |
+| `DATABASE_URL` | production data | Supabase pooler connection; without it, ephemeral SQLite is used |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | with Postgres | Auth project origin and public key |
 | `SUPABASE_SERVICE_ROLE_KEY` | account deletion | Server-only; never expose |
 | `TRUST_PROXY` | behind a proxy | `true` on Render; the app uses the right-most `X-Forwarded-For` entry |
@@ -65,7 +66,7 @@ Full list: `.env.example`. A fill-in template for a free Render + Supabase deplo
 ## Production deploy (Render)
 
 1. Create the service from `render.yaml` and set the `sync: false` variables in the dashboard.
-2. Point `DATABASE_URL` at Supabase. Production refuses to start without it.
+2. Point `DATABASE_URL` at Supabase before real use. Without it, the app starts on ephemeral SQLite for testing.
 3. Apply migrations with an operator-only connection:
 
    ```bash

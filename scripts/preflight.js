@@ -38,7 +38,9 @@ requireValue("HOSTING_REGION", "hosting region");
 
 const hasPostgres = Boolean(value("DATABASE_URL"));
 if (!hasPostgres)
-  problems.push("DATABASE_URL (Postgres connection string)");
+  warnings.push(
+    "DATABASE_URL is empty; production will use ephemeral SQLite until Postgres is configured",
+  );
 if (hasPostgres) {
   for (const key of [
     "SUPABASE_URL",
