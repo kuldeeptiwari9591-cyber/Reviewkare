@@ -6,6 +6,7 @@
 const { PLANS, planTerms } = require("./catalog");
 const BLOG = require("./blog");
 
+const DEFAULT_CONTENT_SIGNAL = "search=yes, ai-input=yes, ai-train=no";
 const INDEX =
   "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
 const NOINDEX = "noindex, follow";
@@ -16,14 +17,14 @@ const SITE_MODIFIED =
   new Date(candidateModified + "T00:00:00Z").toISOString().slice(0, 10) ===
     candidateModified
     ? candidateModified
-    : "2026-11-20";
+    : "2026-12-02";
 
 const PAGES = {
   "/": {
     title: "ReviewKare — reviews collected and answered",
     exact: true,
     description:
-      "A QR code lets customers pick what applied and post a review from three to five drafts. Owners can review recent Google feedback and approve a reply before publishing.",
+      "Customers scan a QR code, pick what applied, and post a review from three to five drafts. Owners approve every Google reply before publishing.",
     lastmod: SITE_MODIFIED,
     priority: "1.0",
   },
@@ -192,6 +193,28 @@ function metaFor(pathname) {
 
 function absolute(origin, pathname) {
   return origin.replace(/\/$/, "") + (pathname === "/" ? "/" : pathname);
+}
+
+function markdownPath(pathname) {
+  return pathname === "/" ? "/index.md" : pathname + ".md";
+}
+
+function markdownUrl(origin, pathname) {
+  return origin.replace(/\/$/, "") + markdownPath(pathname);
+}
+
+function contentSignal(value) {
+  const raw = value === undefined ? DEFAULT_CONTENT_SIGNAL : String(value).trim();
+  if (!raw || raw.toLowerCase() === "off") return "";
+  const parts = raw
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const valid = parts.every((part) =>
+    /^(?:search|ai-input|ai-train)=(?:yes|no)$/i.test(part) ||
+    /^use=(?:immediate|reference|full)$/i.test(part),
+  );
+  return valid && parts.length ? parts.join(", ") : DEFAULT_CONTENT_SIGNAL;
 }
 
 function sitemap(origin) {
@@ -422,15 +445,18 @@ function schemaFor({ pathname, origin, config = {}, faqs = null }) {
   return { "@context": "https://schema.org", "@graph": graph.filter(Boolean) };
 }
 
-function robots(origin) {
+function robots(origin, options = {}) {
   const ai = [
     "GPTBot",
     "OAI-SearchBot",
     "ChatGPT-User",
     "ClaudeBot",
+    "Claude-SearchBot",
     "Claude-User",
     "PerplexityBot",
+    "Perplexity-User",
     "Google-Extended",
+    "Google-Agent",
   ];
   const shared = [
     "Disallow: /app",
@@ -451,24 +477,29 @@ function robots(origin) {
     "Disallow: /.runtime",
     "Disallow: /*.sqlite",
     "Disallow: /*.sqlite-wal",
-    "Disallow: /*.md$",
   ];
+  const signal = contentSignal(options.contentSignal);
+  const signalLines = signal ? ["Content-Signal: " + signal] : [];
   return [
     "# Public marketing and legal pages are open to every crawler.",
     "# Workspace, guest, and account URLs are excluded on purpose.",
     "",
     "User-agent: *",
+    ...signalLines,
     "Allow: /",
     ...shared,
     "",
     "# Answer engines may read the public pages. Private paths stay closed.",
     ...ai.flatMap((agent) => [
       "User-agent: " + agent,
+      ...signalLines,
       "Allow: /",
       ...shared,
       "",
     ]),
     "Sitemap: " + origin + "/sitemap.xml",
+    "Agentmap: " + origin + "/.well-known/ard.json",
+    "Agentmap: " + origin + "/.well-known/ai-catalog.json",
     "",
   ].join("\n");
 }
@@ -484,6 +515,7 @@ function llms(origin, full = false) {
     "Canonical site: " + origin + "/",
     "Language: English (en-IN)",
     "Pricing: fixed prepaid access periods with no automatic renewal. See /pricing for available terms.",
+    "Markdown: append .md to any public page URL, or send Accept: text/markdown.",
     "No ranking, rating, or compliance outcome is guaranteed.",
     "",
     "## Product facts",
@@ -550,33 +582,31 @@ function llms(origin, full = false) {
 }
 
 function aiCatalog(origin) {
+  const base = origin.replace(/\/$/, "");
   return {
-    name: "ReviewKare",
-    url: origin + "/",
-    description:
-      "QR review collection plus Google Business Profile reply management for one location per workspace.",
-    languages: ["en-IN"],
-    documentation: origin + "/llms-full.txt",
-    pages: Object.keys(PAGES)
-      .filter((pathname) => {
-        const meta = metaFor(pathname);
-        return meta.indexable && !SITEMAP_EXCLUDE.has(pathname);
-      })
-      .map((pathname) => absolute(origin, pathname)),
-    features: [
-      "QR review composer with three to five grounded drafts",
-      "configurable guest attributes per business",
-      "Google Business Profile review fetch",
-      "AI reply drafts with owner approval",
-      "publish approved replies to Google",
-      "copy-and-paste fallback without a Google connection",
-    ],
-    unavailable: [
-      "multi-location dashboards",
-      "team seats and delegated access",
-      "automated WhatsApp or POS posting",
-      "review gating or rating filters",
-      "ranking or rating guarantees",
+    specVersion: "1.0",
+    entries: [
+      {
+        identifier: "urn:air:reviewkare.in:site",
+        displayName: "ReviewKare public site",
+        type: "text/html",
+        url: base + "/",
+        representativeQueries: [
+          "How does ReviewKare collect Google reviews with a QR code?",
+          "Does ReviewKare publish review replies automatically?",
+          "How much does ReviewKare cost per location?",
+        ],
+      },
+      {
+        identifier: "urn:air:reviewkare.in:llms",
+        displayName: "ReviewKare agent guide",
+        type: "text/plain",
+        url: base + "/llms-full.txt",
+        representativeQueries: [
+          "What can an AI agent tell me about ReviewKare?",
+          "Which ReviewKare pages are safe to index?",
+        ],
+      },
     ],
   };
 }
@@ -587,6 +617,9 @@ module.exports = {
   NOINDEX,
   metaFor,
   absolute,
+  markdownPath,
+  markdownUrl,
+  contentSignal,
   sitemap,
   schemaFor,
   robots,

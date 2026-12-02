@@ -19,6 +19,7 @@ const adminView = require("./views/admin");
 const { createMilestones } = require("./milestones");
 const { sentryReporter } = require("./observability");
 const seo = require("./seo");
+const MD = require("./markdown");
 
 function createApplication(options = {}) {
   const production = process.env.NODE_ENV === "production";
@@ -671,7 +672,7 @@ function createApplication(options = {}) {
         "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://checkout.razorpay.com; script-src-attr 'none'; style-src 'self'; img-src 'self' data: https://*.razorpay.com; font-src 'self'; connect-src 'self' https://*.razorpay.com; frame-src https://*.razorpay.com; upgrade-insecure-requests",
       "Cache-Control": "no-store",
       "Content-Language": "en-IN",
-      Vary: "Accept-Encoding",
+      Vary: "Accept-Encoding, Accept",
       "X-Request-Id": requestId,
     };
     if (!production)
@@ -712,11 +713,30 @@ function createApplication(options = {}) {
       res.end(req.method === "HEAD" ? undefined : body);
     }
     const json = (status, data, extra) => send(status, data, undefined, extra);
+    function markdown(meta, body, status = 200) {
+      headers["Cache-Control"] = "public, max-age=300, must-revalidate";
+      return send(
+        status,
+        MD.render({ origin, pathname: meta.canonicalPath, meta, html: body }),
+        "text/markdown; charset=utf-8",
+        {
+          Link: `<${seo.absolute(origin, meta.canonicalPath)}>; rel="canonical"`,
+          Vary: "Accept-Encoding, Accept",
+        },
+      );
+    }
     function html(title, body, privatePage = false, status = 200) {
       if (privatePage) {
         headers["X-Robots-Tag"] = "noindex, nofollow";
         headers["Cache-Control"] = "no-store";
       } else headers["Cache-Control"] = "private, no-cache, must-revalidate";
+      const meta = privatePage ? null : seo.metaFor(pathname);
+      const alternate =
+        meta && meta.indexable && meta.canonicalPath === pathname
+          ? {
+              Link: `<${seo.markdownUrl(origin, pathname)}>; rel="alternate"; type="text/markdown"`,
+            }
+          : {};
       send(
         status,
         V.layout({
@@ -730,6 +750,7 @@ function createApplication(options = {}) {
           config: { ...config, analyticsConsent: S.cookies(req)[analyticsCookie] === "yes" },
         }),
         "text/html; charset=utf-8",
+        alternate,
       );
     }
     try {
@@ -2345,9 +2366,14 @@ function createApplication(options = {}) {
         );
       }
       if (pathname === "/robots.txt")
-        return send(200, seo.robots(origin), "text/plain; charset=utf-8", {
-          "Cache-Control": "public, max-age=3600",
-        });
+        return send(
+          200,
+          seo.robots(origin, {
+            contentSignal: process.env.CONTENT_SIGNAL,
+          }),
+          "text/plain; charset=utf-8",
+          { "Cache-Control": "public, max-age=3600" },
+        );
       if (pathname === "/sitemap.xml")
         return send(
           200,
@@ -2364,8 +2390,27 @@ function createApplication(options = {}) {
           "text/plain; charset=utf-8",
           { "Cache-Control": "public, max-age=3600" },
         );
-      if (pathname === "/.well-known/ai-catalog.json")
+      if (
+        pathname === "/.well-known/ai-catalog.json" ||
+        pathname === "/.well-known/ard.json"
+      )
         return json(200, seo.aiCatalog(origin));
+      if (pathname.endsWith(".md")) {
+        const basePath = pathname === "/index.md" ? "/" : pathname.slice(0, -3);
+        const markdownMeta = seo.metaFor(basePath);
+        if (
+          !markdownMeta ||
+          !markdownMeta.indexable ||
+          markdownMeta.canonicalPath !== basePath
+        )
+          S.fail(404, "Page not found.");
+        const markdownBody = V.publicContent(basePath, {
+          ...config,
+          analyticsConsent: false,
+        });
+        if (!markdownBody) S.fail(404, "Page not found.");
+        return markdown(markdownMeta, markdownBody);
+      }
       if (
         [
           "/login",
@@ -2514,7 +2559,17 @@ function createApplication(options = {}) {
       }
       const meta = seo.metaFor(pathname);
       if (meta) {
-        const body = V.publicContent(pathname, { ...config, analyticsConsent: S.cookies(req)[analyticsCookie] === "yes" });
+        const body = V.publicContent(pathname, {
+          ...config,
+          analyticsConsent: S.cookies(req)[analyticsCookie] === "yes",
+        });
+        if (
+          body &&
+          meta.indexable &&
+          meta.canonicalPath === pathname &&
+          /text\/markdown/i.test(req.headers.accept || "")
+        )
+          return markdown(meta, body);
         if (body) return html(meta.title, body);
       }
       S.fail(404, "Page not found.");

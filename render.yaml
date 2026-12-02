@@ -101,6 +101,8 @@ services:
         sync: false
       - key: SITE_MODIFIED
         sync: false
+      - key: CONTENT_SIGNAL
+        value: "search=yes, ai-input=yes, ai-train=no"
       - key: HSTS_INCLUDE_SUBDOMAINS
         value: "false"
       - key: RAZORPAY_KEY_ID

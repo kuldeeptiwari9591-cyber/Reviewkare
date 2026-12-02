@@ -160,7 +160,8 @@ BING_SITE_VERIFICATION=
 BLOG_AUTHOR_NAME=
 BLOG_AUTHOR_URL=
 ORGANIZATION_SAME_AS=
-SITE_MODIFIED=
+CONTENT_SIGNAL=search=yes, ai-input=yes, ai-train=no
+SITE_MODIFIED=2026-12-02
 ```
 
 `BILLING_TERM_PRICES` is a JSON object keyed by `basic`, `growth`, `pro`; each maps `1`, `3`,

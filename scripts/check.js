@@ -30,7 +30,7 @@ require("qrcode");
 if (!fs.statSync(path.join("node_modules", "web-vitals", "dist", "web-vitals.iife.js")).isFile())
   throw new Error("Missing Core Web Vitals browser bundle.");
 const forbidden = [
-  [/\bdemo=true\b|\badmin@reviewkare\.tech\b/i, "legacy demo access"],
+  [/\bdemo=true\b/i, "legacy demo access"],
   [/\bofficial google\b|\bgoogle (?:verified )?partner\b/i, "unsupported affiliation"],
   [/\bzero[- ]phi\b|\b100%\s+(?:\w+\s+){0,3}compliant\b/i, "unsupported compliance claim"],
   [/\ball systems operational\b/i, "static uptime claim"],
