@@ -35,6 +35,10 @@ test("schema uses .in, omits unsupported ratings, and keeps offers in INR", () =
   assert.deepEqual([...new Set(hosts)], ["reviewkare.in"]);
   assert.doesNotMatch(text, /aggregateRating|ratingValue/);
   assert.match(text, /"priceCurrency":"INR"/);
+  assert.match(text, /"@type":"Service"/);
+  assert.match(text, /"serviceType":"Google review management"/);
+  assert.match(text, /"featureList":\[/);
+  assert.match(seo.metaFor("/").title, /Google review/);
 });
 
 test("robots.txt publishes agent groups, Content-Signal, and the agent map", () => {
@@ -51,7 +55,7 @@ test("ai-catalog follows the ARD 1.0 shape", () => {
   const catalog = seo.aiCatalog(origin);
   assert.equal(catalog.specVersion, "1.0");
   assert.ok(Array.isArray(catalog.entries));
-  assert.ok(catalog.entries.length >= 1);
+  assert.ok(catalog.entries.length >= 5);
   for (const entry of catalog.entries) {
     assert.match(entry.identifier, /^urn:air:/);
     assert.ok(entry.url.startsWith(origin + "/"));

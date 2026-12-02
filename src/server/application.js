@@ -731,12 +731,18 @@ function createApplication(options = {}) {
         headers["Cache-Control"] = "no-store";
       } else headers["Cache-Control"] = "private, no-cache, must-revalidate";
       const meta = privatePage ? null : seo.metaFor(pathname);
-      const alternate =
-        meta && meta.indexable && meta.canonicalPath === pathname
-          ? {
-              Link: `<${seo.markdownUrl(origin, pathname)}>; rel="alternate"; type="text/markdown"`,
-            }
-          : {};
+      const links = [
+        `<${origin}/sitemap.xml>; rel="sitemap"; type="application/xml"`,
+        `<${origin}/llms.txt>; rel="alternate"; type="text/plain"`,
+        `<${origin}/llms-full.txt>; rel="alternate"; type="text/plain"`,
+        `<${origin}/.well-known/ai-catalog.json>; rel="ai-catalog"; type="application/json"`,
+        `<${origin}/.well-known/ard.json>; rel="ard"; type="application/json"`,
+      ];
+      if (meta && meta.indexable && meta.canonicalPath === pathname)
+        links.unshift(
+          `<${seo.markdownUrl(origin, pathname)}>; rel="alternate"; type="text/markdown"`,
+        );
+      const alternate = { Link: links.join(", ") };
       send(
         status,
         V.layout({

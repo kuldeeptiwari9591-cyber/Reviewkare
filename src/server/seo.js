@@ -21,22 +21,22 @@ const SITE_MODIFIED =
 
 const PAGES = {
   "/": {
-    title: "ReviewKare — reviews collected and answered",
+    title: "ReviewKare — Google review QR and reply software",
     exact: true,
     description:
-      "Customers scan a QR code, pick what applied, and post a review from three to five drafts. Owners approve every Google reply before publishing.",
+      "Customers scan a QR code, pick what applied, and post a Google review from three to five drafts. Owners approve every Google reply before publishing.",
     lastmod: SITE_MODIFIED,
     priority: "1.0",
   },
   "/features": {
-    title: "Features: QR review drafts and Google replies",
+    title: "Features: Google review QR and replies",
     description:
       "See both flows: a QR composer that returns three to five grounded drafts, and a Google Business Profile inbox with template drafts and an approval step.",
     lastmod: SITE_MODIFIED,
     priority: "0.9",
   },
   "/pricing": {
-    title: "Pricing with fixed access periods",
+    title: "Google review management pricing",
     description:
       "Compare prepaid review management plans for one location, one QR code, and one Business Profile. Access has a fixed end date and no automatic renewal.",
     lastmod: SITE_MODIFIED,
@@ -99,7 +99,7 @@ const PAGES = {
     priority: "0.5",
   },
   "/faq": {
-    title: "Frequently asked questions",
+    title: "Google review management FAQ",
     description:
       "Direct answers about the QR composer, Google Business Profile connection, AI replies, approval, billing periods, data storage, and supported languages.",
     lastmod: SITE_MODIFIED,
@@ -114,14 +114,14 @@ const PAGES = {
   },
 
   "/qr-kit": {
-    title: "QR kit for printed review codes",
+    title: "Google review QR code kit",
     description:
       "What a review QR code should contain, where to place it, what the guest sees, and the checks to run before you print a poster for your counter.",
     lastmod: SITE_MODIFIED,
     priority: "0.7",
   },
   "/free-audit": {
-    title: "Reputation audit checklist",
+    title: "Google reputation audit checklist",
     description:
       "A self-serve checklist for reviewing your Google presence: listing accuracy, review replies, recent photos, response time, and the gaps worth fixing first.",
     lastmod: SITE_MODIFIED,
@@ -143,7 +143,7 @@ const PAGES = {
     priority: "0.7",
   },
   "/blog": {
-    title: "Guides for reviews and replies",
+    title: "Google review guides for local businesses",
     description:
       "Practical guides on replying to negative Google reviews, running a review QR code within platform rules, and finding the right Google Place ID.",
     lastmod: SITE_MODIFIED,
@@ -309,6 +309,13 @@ function softwareApplication(origin, config) {
     url: origin + "/",
     description:
       "Collect customer reviews through a QR composer and draft and approve replies to Google Business Profile reviews.",
+    featureList: [
+      "Google review QR code",
+      "Editable customer review drafts",
+      "Google Business Profile review inbox",
+      "AI-assisted reply drafts with human approval",
+      "Publish replies to Google or copy them",
+    ],
     publisher: { "@id": origin + "/#organization" },
     inLanguage: "en-IN",
     offers: Object.entries(config.plans || PLANS).map(([id, plan]) => ({
@@ -319,6 +326,27 @@ function softwareApplication(origin, config) {
       url: origin + "/pricing#" + id,
       availability: config.billingEnabled ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
     })),
+  };
+}
+
+function service(origin) {
+  return {
+    "@type": "Service",
+    "@id": origin + "/#service",
+    name: "Google review collection and reply management",
+    serviceType: "Google review management",
+    description:
+      "QR review collection and Google Business Profile reply drafting for one local business location.",
+    provider: { "@id": origin + "/#organization" },
+    areaServed: { "@type": "Country", name: "India" },
+    audience: {
+      "@type": "BusinessAudience",
+      audienceType: "Local businesses",
+    },
+    availableChannel: {
+      "@type": "ServiceChannel",
+      serviceUrl: origin + "/features",
+    },
   };
 }
 
@@ -385,12 +413,14 @@ function schemaFor({ pathname, origin, config = {}, faqs = null }) {
   ];
   if (pathname === "/" || pathname === "/pricing")
     graph.push(softwareApplication(origin, config));
+  if (pathname === "/" || pathname === "/features")
+    graph.push(service(origin));
   if (meta.canonicalPath !== "/" && meta.indexable)
     graph.push(breadcrumb(origin, pathname));
-  if (pathname === "/faq" && Array.isArray(faqs) && faqs.length)
+  if ((pathname === "/faq" || pathname === "/") && Array.isArray(faqs) && faqs.length)
     graph.push({
       "@type": "FAQPage",
-      "@id": origin + "/faq#faq",
+      "@id": absolute(origin, pathname) + "#faq",
       mainEntity: faqs.map(([question, answer]) => ({
         "@type": "Question",
         name: question,
@@ -543,6 +573,9 @@ function llms(origin, full = false) {
       origin +
       "/tools/google-review-link-generator)",
     "- [Guides](" + origin + "/blog): review and reply guidance",
+    "- [Google review link vs QR composer](" + origin + "/compare/google-review-link)",
+    "- [Manual replies vs a reply workspace](" + origin + "/compare/manual-review-replies)",
+    "- [Free reputation audit checklist](" + origin + "/free-audit)",
     "- [Contact](" + origin + "/contact)",
     "",
     "## Guides",
@@ -605,6 +638,38 @@ function aiCatalog(origin) {
         representativeQueries: [
           "What can an AI agent tell me about ReviewKare?",
           "Which ReviewKare pages are safe to index?",
+        ],
+      },
+      {
+        identifier: "urn:air:reviewkare.in:pricing",
+        displayName: "ReviewKare pricing",
+        type: "text/html",
+        url: base + "/pricing",
+        representativeQueries: [
+          "How much does ReviewKare cost?",
+          "Does ReviewKare renew automatically?",
+          "What is included in a ReviewKare plan?",
+        ],
+      },
+      {
+        identifier: "urn:air:reviewkare.in:guides",
+        displayName: "ReviewKare Google review guides",
+        type: "text/html",
+        url: base + "/blog",
+        representativeQueries: [
+          "How do I reply to a negative Google review?",
+          "How do QR codes for Google reviews work?",
+          "How do I find my Google Place ID?",
+        ],
+      },
+      {
+        identifier: "urn:air:reviewkare.in:review-link-tool",
+        displayName: "Google review link generator",
+        type: "text/html",
+        url: base + "/tools/google-review-link-generator",
+        representativeQueries: [
+          "How do I create a Google review link?",
+          "How do I test a Google Place ID review link?",
         ],
       },
     ],
