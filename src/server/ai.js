@@ -81,7 +81,7 @@ function readConfig(env = process.env) {
       .split(",")
       .map((item) => item.trim())
       .filter(Boolean),
-    referer: String(env.BASE_URL || "https://reviewkare.tech").replace(
+    referer: String(env.BASE_URL || "https://reviewkare.in").replace(
       /\/+$/,
       "",
     ),
